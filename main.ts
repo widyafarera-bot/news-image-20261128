@@ -20,6 +20,13 @@ const INK: Color = [28, 43, 45];
 const MUTED: Color = [80, 91, 89];
 const RED: Color = [162, 55, 39];
 const RULE: Color = [164, 164, 148];
+
+// Layout constants for page margins and column positions.
+const LEFT = 44;
+const RIGHT = 980;
+const COL_W = 289;
+const GUTTER = 0.7;
+const COL = [LEFT, LEFT + COL_W + GUTTER, LEFT + 2 * (COL_W + GUTTER)];
 const pixels = new Uint8Array(RW * RH * 3);
 let clip = { left: 0, top: 0, right: RW, bottom: RH };
 for (let i = 0; i < pixels.length; i += 3) pixels.set(PAPER, i);
@@ -258,7 +265,7 @@ function paragraph(value: string, x: number, y: number, width: number, style: Te
   lines.forEach((s, i) => text(s, x, y + i * leading, style));
   return lastBottom;
 }
-function rule(y: number, color: Color = INK, thickness = 1, left = 44, right = 980): void {
+function rule(y: number, color: Color = INK, thickness = 1, left = LEFT, right = RIGHT): void {
   divider(`Horizontal rule at ${y}`,left,y,right-left,thickness,color);
 }
 
@@ -349,56 +356,56 @@ function compose(): void {
   text('COMPILED BY THE WORLD DESK',757,129,{size:8.3,tracking:0.45,weight:0.7,color:MUTED});
   rule(160,INK,3); rule(167,INK,0.8);
 
-  text('01 / UNITED STATES',44,191,{size:11.7,weight:1.05,tracking:1.55,color:RED});
-  rightText('WEATHER & RECOVERY',980,191,{size:10.5,weight:0.85,tracking:1.15,color:MUTED});
-  text('EAST COAST',50,223,{size:62,weight:4.9,tracking:3.3,serif:true});
-  text('PICKS UP THE PIECES',49,298,{size:45,weight:3.1,tracking:2.35,serif:true});
+  text('01 / UNITED STATES',LEFT,191,{size:11.7,weight:1.05,tracking:1.55,color:RED});
+  rightText('WEATHER & RECOVERY',RIGHT,191,{size:10.5,weight:0.85,tracking:1.15,color:MUTED});
+  text('EAST COAST',LEFT+6,223,{size:62,weight:4.9,tracking:3.3,serif:true});
+  text('PICKS UP THE PIECES',LEFT+5,298,{size:45,weight:3.1,tracking:2.35,serif:true});
   // This quiet side note gives the lead headline a full-width editorial balance.
   divider('Lead side-note separator',799,224,3,111,RED);
   text('AFTER',820,230,{size:22,weight:1.45,tracking:1.8,color:RED});
   text('THANKSGIVING',820,269,{size:12.1,weight:1.0,tracking:0.75,color:RED});
   text('THE CLEANUP CONTINUES',820,310,{size:8.2,weight:0.7,tracking:0.55,color:MUTED});
-  text('Power returns after the Thanksgiving storm;',46,365,{size:19.2,weight:1.3,tracking:1.25});
-  text('travel disruptions ease as the cleanup advances.',46,397,{size:19.2,weight:1.3,tracking:1.25});
+  text('Power returns after the Thanksgiving storm;',LEFT+2,365,{size:19.2,weight:1.3,tracking:1.25});
+  text('travel disruptions ease as the cleanup advances.',LEFT+2,397,{size:19.2,weight:1.3,tracking:1.25});
 
-  stormIllustration(44,441,604,190);
-  text('ILLUSTRATION / THE EAST COAST AFTER THE STORM',44,645,{size:8.1,weight:0.7,tracking:0.75,color:MUTED});
-  divider('Lead copy gutter',669,441,0.7,217,RULE);
-  paragraph('Heavy rain is easing after the Thanksgiving storm soaked the U.S. East Coast, leaving hundreds of thousands without power. Electricity is being restored as cleanup advances and travel disruptions ease.',691,444,285,
+  stormIllustration(LEFT,441,604,190);
+  text('ILLUSTRATION / THE EAST COAST AFTER THE STORM',LEFT,645,{size:8.1,weight:0.7,tracking:0.75,color:MUTED});
+  divider('Lead copy gutter',669,441,GUTTER,217,RULE);
+  paragraph('Heavy rain is easing after the Thanksgiving storm soaked the U.S. East Coast, leaving hundreds of thousands without power. Electricity is being restored as cleanup advances and travel disruptions ease.',691,444,COL_W,
     {size:14.6,weight:1.05,tracking:1.08},23.2,626);
   text('ABC NEWS / GMA',691,641,{size:9.2,weight:0.8,tracking:1,color:RED});
 
   rule(680,INK,1.5);
-  const columns = [44,366,688];
-  divider('Middle East column gutter',344,702,0.7,262,RULE);
-  divider('Kuwait column gutter',666,702,0.7,262,RULE);
+  const columns = COL;
+  divider('Middle East column gutter',344,702,GUTTER,262,RULE);
+  divider('Kuwait column gutter',666,702,GUTTER,262,RULE);
   // Repeated short accent rules and fine headline rules make each brief distinct.
-  for (const x of columns) { rule(724,RED,1.7,x,x+42); rule(811,RULE,0.65,x,x+289); }
+  for (const x of columns) { rule(724,RED,1.7,x,x+42); rule(811,RULE,0.65,x,x+COL_W); }
   const labelStyle: TextStyle = {size:10.5,weight:0.9,tracking:1.0,color:RED};
   const titleStyle: TextStyle = {size:25.3,weight:1.85,tracking:1.2,serif:true};
   const bodyStyle: TextStyle = {size:13.6,weight:1.02,tracking:0.94};
-  text('02 / MIDDLE EAST',columns[0],704,labelStyle);
-  text('ISRAEL ON',columns[0]+1,737,titleStyle);
-  text('HIGH ALERT',columns[0]+1,774,titleStyle);
-  paragraph("Israel's military is on high alert for a possible Iranian attack. The Jerusalem Post reports that the alert comes amid coordination with U.S. Central Command.",columns[0],824,281,bodyStyle,21.5,938);
-  text('THE JERUSALEM POST',columns[0],953,{size:8.5,weight:0.75,tracking:0.8,color:MUTED});
+  text('02 / MIDDLE EAST',COL[0],704,labelStyle);
+  text('ISRAEL ON',COL[0]+1,737,titleStyle);
+  text('HIGH ALERT',COL[0]+1,774,titleStyle);
+  paragraph("Israel's military is on high alert for a possible Iranian attack. The Jerusalem Post reports that the alert comes amid coordination with U.S. Central Command.",COL[0],824,COL_W,bodyStyle,21.5,938);
+  text('THE JERUSALEM POST',COL[0],953,{size:8.5,weight:0.75,tracking:0.8,color:MUTED});
 
-  text('03 / DEFENCE & AI',columns[1],704,labelStyle);
-  text('AI JOINS A',columns[1]+1,737,titleStyle);
-  text('CYBER DRILL',columns[1]+1,774,titleStyle);
-  paragraph('A joint Israel-U.S. military cyber defence exercise incorporates artificial intelligence. NDTV reports this is the first time the partners have integrated AI into the drill.',columns[1],824,281,bodyStyle,21.5,938);
-  text('NDTV / WORLD NEWS',columns[1],953,{size:8.5,weight:0.75,tracking:0.8,color:MUTED});
+  text('03 / DEFENCE & AI',370,704,labelStyle);
+  text('AI JOINS A',371,737,titleStyle);
+  text('CYBER DRILL',371,774,titleStyle);
+  paragraph('A joint Israel-U.S. military cyber defence exercise incorporates artificial intelligence. NDTV reports this is the first time the partners have integrated AI into the drill.',370,824,COL_W,bodyStyle,21.5,938);
+  text('NDTV / WORLD NEWS',370,953,{size:8.5,weight:0.75,tracking:0.8,color:MUTED});
 
-  text('04 / KUWAIT',columns[2],704,labelStyle);
-  rightText('26 NOV CONTEXT',978,705,{size:8.0,weight:0.75,tracking:0.7,color:MUTED});
-  text('TWO ITALIANS',columns[2]+1,737,{...titleStyle,size:23.2,tracking:0.95});
-  text('KILLED IN ATTACK',columns[2]+1,774,{...titleStyle,size:20.5,tracking:0.8});
-  paragraph('An attack on a site in Kuwait killed two Italians, according to a Reuters report dated 26 November. Iran denied involvement in the incident.',columns[2],824,289,bodyStyle,21.5,938);
-  text('REUTERS / 26 NOVEMBER',columns[2],953,{size:8.5,weight:0.75,tracking:0.8,color:MUTED});
+  text('04 / KUWAIT',692,704,labelStyle);
+  rightText('26 NOV CONTEXT',RIGHT,705,{size:8.0,weight:0.75,tracking:0.7,color:MUTED});
+  text('TWO ITALIANS',693,737,{...titleStyle,size:23.2,tracking:0.95});
+  text('KILLED IN ATTACK',693,774,{...titleStyle,size:20.5,tracking:0.8});
+  paragraph('An attack on a site in Kuwait killed two Italians, according to a Reuters report dated 26 November. Iran denied involvement in the incident.',692,824,COL_W,bodyStyle,21.5,938);
+  text('REUTERS / 26 NOVEMBER',692,953,{size:8.5,weight:0.75,tracking:0.8,color:MUTED});
 
   rule(975,INK,1.5); rule(980,INK,0.55);
-  text('28 NOVEMBER 2026',44,993,{size:8.5,weight:0.8,tracking:1.05});
-  rightText('THE WORLD DESK / HEADLINE DIGEST / 01',980,993,{size:8.2,weight:0.75,tracking:0.85,color:MUTED});
+  text('28 NOVEMBER 2026',LEFT,993,{size:8.5,weight:0.8,tracking:1.05});
+  rightText('THE WORLD DESK / HEADLINE DIGEST / 01',RIGHT,993,{size:8.2,weight:0.75,tracking:0.85,color:MUTED});
 }
 
 // Minimal RGB PNG encoder, written here: filter 0 scanlines, standard CRC-32,
