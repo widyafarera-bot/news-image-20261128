@@ -182,15 +182,26 @@ function measure(text: string, style: TextStyle): number {
   const tracking = style.tracking ?? style.size * 0.16;
   return [...text].reduce((sum, c) => sum + glyph(c).w * style.size / 10 + tracking, 0) - (text.length ? tracking : 0);
 }
-const textBounds: { label: string; x: number; y: number; w: number; h: number }[] = [];
+type LayoutBox = { label: string; x: number; y: number; w: number; h: number };
+const textBounds: LayoutBox[] = [];
+const reservedBounds: LayoutBox[] = [];
+function intersects(a: LayoutBox, b: LayoutBox): boolean {
+  return Math.min(a.x+a.w,b.x+b.w) > Math.max(a.x,b.x) && Math.min(a.y+a.h,b.y+b.h) > Math.max(a.y,b.y);
+}
+function divider(label: string, x: number, y: number, w: number, h: number, color: Color): void {
+  reservedBounds.push({label,x,y,w,h});
+  rect(x,y,w,h,color);
+}
 function validateTextGeometry(): void {
   for (let i=0; i<textBounds.length; i++) {
     const a = textBounds[i];
     if (a.x < 0 || a.y < 0 || a.x+a.w > W || a.y+a.h > H) throw new Error(`Clipped lettering: ${a.label}`);
     for (let j=0; j<i; j++) {
       const b = textBounds[j];
-      if (Math.min(a.x+a.w,b.x+b.w) > Math.max(a.x,b.x) && Math.min(a.y+a.h,b.y+b.h) > Math.max(a.y,b.y))
-        throw new Error(`Overlapping text: ${a.label} / ${b.label}`);
+      if (intersects(a,b)) throw new Error(`Overlapping text: ${a.label} / ${b.label}`);
+    }
+    for (const b of reservedBounds) {
+      if (intersects(a,b)) throw new Error(`Text touches a graphic or rule: ${a.label} / ${b.label}`);
     }
   }
 }
@@ -247,11 +258,14 @@ function paragraph(value: string, x: number, y: number, width: number, style: Te
   lines.forEach((s, i) => text(s, x, y + i * leading, style));
   return lastBottom;
 }
-function rule(y: number, color: Color = INK, thickness = 1, left = 44, right = 980): void { rect(left, y, right - left, thickness, color); }
+function rule(y: number, color: Color = INK, thickness = 1, left = 44, right = 980): void {
+  divider(`Horizontal rule at ${y}`,left,y,right-left,thickness,color);
+}
 
 // An original flat-vector editorial illustration: a clearing coastal storm,
 // utility lines, flooded streets, and a repair truck. It is not a news photograph.
 function stormIllustration(x: number, y: number, w: number, h: number): void {
+  reservedBounds.push({label:'Lead illustration',x,y,w,h});
   // Clouds and cables deliberately extend past the crop. Clip every primitive so
   // they can never intrude on the deck, caption, neighboring copy, or page margin.
   const previousClip = clip;
@@ -315,7 +329,8 @@ function compose(): void {
   rightText('WORLD NEWS / ONE DAY / ONE PAGE',980,29,small);
   rule(49,INK,1.2);
   // The date is literally spelled out within the masthead, not just in metadata.
-  text('THE WORLD',51,69,{size:76,weight:6.2,tracking:8.7,serif:true});
+  // Larger letterforms with tighter spacing create a more cohesive wordmark.
+  text('THE WORLD',51,67,{size:79,weight:6.6,tracking:5.2,serif:true});
   // A small engraved-style globe balances the masthead without a font asset.
   const globe: Point[] = [];
   for(let k=0;k<=96;k++){const t=k/96*Math.PI*2; globe.push([672+31*Math.cos(t),107+31*Math.sin(t)]);}
@@ -327,10 +342,11 @@ function compose(): void {
   }
   line(641,107,703,107,0.65,MUTED);
   line(645,92,699,92,0.65,MUTED); line(645,122,699,122,0.65,MUTED);
-  rect(734,68,1,76,RULE);
-  text('28 NOVEMBER 2026',757,78,{size:13.4,weight:1.05,tracking:1.0});
+  reservedBounds.push({label:'Masthead globe',x:640,y:75,w:64,h:64});
+  divider('Masthead date separator',734,68,1,76,RULE);
+  text('28 NOVEMBER 2026',757,77,{size:14.4,weight:1.2,tracking:0.9});
   text('THE SATURDAY EDITION',757,106,{size:9.8,tracking:0.85,weight:0.8,color:MUTED});
-  text('COMPILED BY THE WORLD DESK',757,129,{size:7.8,tracking:0.55,weight:0.65,color:MUTED});
+  text('COMPILED BY THE WORLD DESK',757,129,{size:8.3,tracking:0.45,weight:0.7,color:MUTED});
   rule(160,INK,3); rule(167,INK,0.8);
 
   text('01 / UNITED STATES',44,191,{size:11.7,weight:1.05,tracking:1.55,color:RED});
@@ -338,7 +354,7 @@ function compose(): void {
   text('EAST COAST',50,223,{size:62,weight:4.9,tracking:3.3,serif:true});
   text('PICKS UP THE PIECES',49,298,{size:45,weight:3.1,tracking:2.35,serif:true});
   // This quiet side note gives the lead headline a full-width editorial balance.
-  rect(799,224,3,111,RED);
+  divider('Lead side-note separator',799,224,3,111,RED);
   text('AFTER',820,230,{size:22,weight:1.45,tracking:1.8,color:RED});
   text('THANKSGIVING',820,269,{size:12.1,weight:1.0,tracking:0.75,color:RED});
   text('THE CLEANUP CONTINUES',820,310,{size:8.2,weight:0.7,tracking:0.55,color:MUTED});
@@ -347,34 +363,37 @@ function compose(): void {
 
   stormIllustration(44,441,604,190);
   text('ILLUSTRATION / THE EAST COAST AFTER THE STORM',44,645,{size:8.1,weight:0.7,tracking:0.75,color:MUTED});
-  rect(669,441,0.7,217,RULE);
-  paragraph('Heavy rain winds down after a powerful storm soaked the U.S. East Coast. Power is being restored, but hundreds of thousands remain without electricity.',691,444,285,
+  divider('Lead copy gutter',669,441,0.7,217,RULE);
+  paragraph('Heavy rain is easing after the Thanksgiving storm soaked the U.S. East Coast, leaving hundreds of thousands without power. Electricity is being restored as cleanup advances and travel disruptions ease.',691,444,285,
     {size:14.6,weight:1.05,tracking:1.08},23.2,626);
   text('ABC NEWS / GMA',691,641,{size:9.2,weight:0.8,tracking:1,color:RED});
 
   rule(680,INK,1.5);
   const columns = [44,366,688];
-  rect(344,702,0.7,225,RULE); rect(666,702,0.7,225,RULE);
+  divider('Middle East column gutter',344,702,0.7,262,RULE);
+  divider('Kuwait column gutter',666,702,0.7,262,RULE);
+  // Repeated short accent rules and fine headline rules make each brief distinct.
+  for (const x of columns) { rule(724,RED,1.7,x,x+42); rule(811,RULE,0.65,x,x+289); }
   const labelStyle: TextStyle = {size:10.5,weight:0.9,tracking:1.0,color:RED};
   const titleStyle: TextStyle = {size:25.3,weight:1.85,tracking:1.2,serif:true};
   const bodyStyle: TextStyle = {size:13.6,weight:1.02,tracking:0.94};
   text('02 / MIDDLE EAST',columns[0],704,labelStyle);
   text('ISRAEL ON',columns[0]+1,737,titleStyle);
   text('HIGH ALERT',columns[0]+1,774,titleStyle);
-  paragraph("Israel's military is on high alert for a possible Iranian attack, amid coordination with U.S. Central Command.",columns[0],824,281,bodyStyle,21.5,938);
+  paragraph("Israel's military is on high alert for a possible Iranian attack. The Jerusalem Post reports that the alert comes amid coordination with U.S. Central Command.",columns[0],824,281,bodyStyle,21.5,938);
   text('THE JERUSALEM POST',columns[0],953,{size:8.5,weight:0.75,tracking:0.8,color:MUTED});
 
   text('03 / DEFENCE & AI',columns[1],704,labelStyle);
   text('AI JOINS A',columns[1]+1,737,titleStyle);
   text('CYBER DRILL',columns[1]+1,774,titleStyle);
-  paragraph('Israel and the U.S. military integrate artificial intelligence into a joint cyber defence exercise for the first time.',columns[1],824,281,bodyStyle,21.5,938);
+  paragraph('A joint Israel-U.S. military cyber defence exercise incorporates artificial intelligence. NDTV reports this is the first time the partners have integrated AI into the drill.',columns[1],824,281,bodyStyle,21.5,938);
   text('NDTV / WORLD NEWS',columns[1],953,{size:8.5,weight:0.75,tracking:0.8,color:MUTED});
 
   text('04 / KUWAIT',columns[2],704,labelStyle);
   rightText('26 NOV CONTEXT',978,705,{size:8.0,weight:0.75,tracking:0.7,color:MUTED});
   text('TWO ITALIANS',columns[2]+1,737,{...titleStyle,size:23.2,tracking:0.95});
   text('KILLED IN ATTACK',columns[2]+1,774,{...titleStyle,size:20.5,tracking:0.8});
-  paragraph('Reuters reported on 26 November that two Italians were killed in an attack on a site in Kuwait. Iran denies involvement.',columns[2],824,289,bodyStyle,21.5,938);
+  paragraph('An attack on a site in Kuwait killed two Italians, according to a Reuters report dated 26 November. Iran denied involvement in the incident.',columns[2],824,289,bodyStyle,21.5,938);
   text('REUTERS / 26 NOVEMBER',columns[2],953,{size:8.5,weight:0.75,tracking:0.8,color:MUTED});
 
   rule(975,INK,1.5); rule(980,INK,0.55);
@@ -421,4 +440,4 @@ const dir = resolve(process.env.MAKEFUN_OUTPUT_DIR || './out');
 mkdirSync(dir,{recursive:true});
 const destination = join(dir,'entry.png');
 writeFileSync(destination,png);
-console.log(`Wrote ${destination} | ${W}x${H} | ${png.length} bytes | ${textBounds.length} checked text lines`);
+console.log(`Wrote ${destination} | ${W}x${H} | ${png.length} bytes | ${textBounds.length} checked text lines | ${reservedBounds.length} protected graphic regions`);
