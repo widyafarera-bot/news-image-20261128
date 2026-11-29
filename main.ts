@@ -14,7 +14,8 @@ type Color = readonly [number, number, number];
 type Point = readonly [number, number];
 type Glyph = { w: number; d: string; feet?: number[][] };
 type TextStyle = { size: number; color?: Color; weight?: number; tracking?: number; serif?: boolean };
-const W = 1024, H = 1024, SS = 3, RW = W * SS, RH = H * SS;
+const CANVAS_W = 1024, CANVAS_H = 1024, SS = 3;
+const BUFFER_W = CANVAS_W * SS, BUFFER_H = CANVAS_H * SS;
 const PAPER: Color = [247, 243, 232];
 const INK: Color = [28, 43, 45];
 const MUTED: Color = [80, 91, 89];
@@ -27,15 +28,15 @@ const RIGHT = 980;
 const COL_W = 289;
 const GUTTER = 0.7;
 const COL = [LEFT, LEFT + COL_W + GUTTER, LEFT + 2 * (COL_W + GUTTER)];
-const pixels = new Uint8Array(RW * RH * 3);
-let clip = { left: 0, top: 0, right: RW, bottom: RH };
+const pixels = new Uint8Array(BUFFER_W * BUFFER_H * 3);
+let clip = { left: 0, top: 0, right: BUFFER_W, bottom: BUFFER_H };
 for (let i = 0; i < pixels.length; i += 3) pixels.set(PAPER, i);
 
 function rect(x: number, y: number, w: number, h: number, color: Color): void {
   const l = Math.max(clip.left, Math.round(x * SS)), r = Math.min(clip.right, Math.round((x + w) * SS));
   const t = Math.max(clip.top, Math.round(y * SS)), b = Math.min(clip.bottom, Math.round((y + h) * SS));
   for (let py = t; py < b; py++) for (let px = l; px < r; px++) {
-    const i = (py * RW + px) * 3;
+    const i = (py * BUFFER_W + px) * 3;
     pixels[i] = color[0]; pixels[i + 1] = color[1]; pixels[i + 2] = color[2];
   }
 }
@@ -53,7 +54,7 @@ function polygon(points: Point[], color: Color): void {
     for (let j = 0; j + 1 < hits.length; j += 2) {
       const l = Math.max(clip.left, Math.ceil(hits[j] - 0.5)), r = Math.min(clip.right - 1, Math.floor(hits[j + 1] - 0.5));
       for (let x = l; x <= r; x++) {
-        const i = (y * RW + x) * 3;
+        const i = (y * BUFFER_W + x) * 3;
         pixels[i] = color[0]; pixels[i + 1] = color[1]; pixels[i + 2] = color[2];
       }
     }
@@ -202,7 +203,7 @@ function divider(label: string, x: number, y: number, w: number, h: number, colo
 function validateTextGeometry(): void {
   for (let i=0; i<textBounds.length; i++) {
     const a = textBounds[i];
-    if (a.x < 0 || a.y < 0 || a.x+a.w > W || a.y+a.h > H) throw new Error(`Clipped lettering: ${a.label}`);
+    if (a.x < 0 || a.y < 0 || a.x+a.w > CANVAS_W || a.y+a.h > CANVAS_H) throw new Error(`Clipped lettering: ${a.label}`);
     for (let j=0; j<i; j++) {
       const b = textBounds[j];
       if (intersects(a,b)) throw new Error(`Overlapping text: ${a.label} / ${b.label}`);
@@ -216,7 +217,7 @@ function text(value: string, x: number, y: number, style: TextStyle): number {
   const size = style.size, color = style.color ?? INK, weight = style.weight ?? size * 0.075;
   const tracking = style.tracking ?? size * 0.16;
   const width = measure(value, style);
-  if (x - weight < 0 || y - weight < 0 || x + width + weight > W || y + size * 1.42 + weight > H)
+  if (x - weight < 0 || y - weight < 0 || x + width + weight > CANVAS_W || y + size * 1.42 + weight > CANVAS_H)
     throw new Error(`Text outside the page: ${value}`);
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   const include = (px: number, py: number, radius: number) => {
@@ -425,26 +426,26 @@ function chunk(name: string, data: Uint8Array): Buffer {
   return Buffer.concat([head,content,tail]);
 }
 function encodePNG(): Buffer {
-  const raw = Buffer.alloc(H * (W*3 + 1));
-  for (let y=0;y<H;y++) for(let x=0;x<W;x++) {
-    const dst = y*(W*3+1)+1+x*3;
+  const raw = Buffer.alloc(CANVAS_H * (CANVAS_W*3 + 1));
+  for (let y=0;y<CANVAS_H;y++) for(let x=0;x<CANVAS_W;x++) {
+    const dst = y*(CANVAS_W*3+1)+1+x*3;
     for(let c=0;c<3;c++) {
       let sum=0;
-      for(let yy=0;yy<SS;yy++) for(let xx=0;xx<SS;xx++) sum += pixels[(((y*SS+yy)*RW+x*SS+xx)*3)+c];
+      for(let yy=0;yy<SS;yy++) for(let xx=0;xx<SS;xx++) sum += pixels[(((y*SS+yy)*BUFFER_W+x*SS+xx)*3)+c];
       raw[dst+c] = Math.round(sum/(SS*SS));
     }
   }
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(W,0); ihdr.writeUInt32BE(H,4); ihdr[8]=8; ihdr[9]=2;
+  ihdr.writeUInt32BE(CANVAS_W,0); ihdr.writeUInt32BE(CANVAS_H,4); ihdr[8]=8; ihdr[9]=2;
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(raw,{level:9})),chunk('IEND',Buffer.alloc(0))]);
 }
 
 compose();
 validateTextGeometry();
 const png = encodePNG();
-if (W>1024 || H>1024 || png.length>1024*1024) throw new Error('Competition output limit exceeded');
+if (CANVAS_W>1024 || CANVAS_H>1024 || png.length>1024*1024) throw new Error('Competition output limit exceeded');
 const dir = resolve(process.env.MAKEFUN_OUTPUT_DIR || './out');
 mkdirSync(dir,{recursive:true});
 const destination = join(dir,'entry.png');
 writeFileSync(destination,png);
-console.log(`Wrote ${destination} | ${W}x${H} | ${png.length} bytes | ${textBounds.length} checked text lines | ${reservedBounds.length} protected graphic regions`);
+console.log(`Wrote ${destination} | ${CANVAS_W}x${CANVAS_H} | ${png.length} bytes | ${textBounds.length} checked text lines | ${reservedBounds.length} protected graphic regions`);
